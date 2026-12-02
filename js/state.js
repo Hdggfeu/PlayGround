@@ -1,4 +1,7 @@
-import { SPECIES, MOVES, ITEMS, BADGES, LOCATIONS, LOCATION_ORDER, ONLINE_RANKS, OBJECTIVES } from './data.js'
+import {
+  SPECIES, MOVES, ITEMS, BADGES, LOCATIONS, LOCATION_ORDER, ONLINE_RANKS, OBJECTIVES,
+  DIFFICULTIES, DIFFICULTY_IDS, DIFFICULTY_CATEGORIES
+} from './data.js'
 
 export const SAVE_KEY = 'pokemon-templier-save-v1'
 export const G = { save: null, location: null, player: null, battle: null, paused: false, startedAt: Date.now() }
@@ -85,7 +88,11 @@ export function newGame(profile, starterId) {
     caught: { [starterId]: true },
     online: { points: 0, wins: 0, losses: 0 },
     stats: { battles: 0, wins: 0, catches: 0, steps: 0, friendsMade: 0 },
-    settings: { sound: true, reducedMotion: false, largeText: false },
+    settings: {
+      sound: true, reducedMotion: false, largeText: false,
+      difficulty: 'normal',
+      difficultyByCategory: { boss: 'auto', arena: 'auto', villain: 'auto', trainer: 'auto', wild: 'auto' }
+    },
     log: [{ at: Date.now(), text: 'Le Professeur Sable t’a confié ton premier Pokémon.' }]
   }
   return save
@@ -108,6 +115,12 @@ export function sanitizeSave(raw) {
   raw.stats ||= { battles: 0, wins: 0, catches: 0, steps: 0, friendsMade: 0 }
   raw.settings ||= { sound: true, reducedMotion: false }
   raw.settings.largeText ??= false
+  raw.settings.difficulty = DIFFICULTY_IDS.includes(raw.settings.difficulty) ? raw.settings.difficulty : 'normal'
+  raw.settings.difficultyByCategory ||= {}
+  for (const cat of DIFFICULTY_CATEGORIES) {
+    const value = raw.settings.difficultyByCategory[cat.id]
+    raw.settings.difficultyByCategory[cat.id] = DIFFICULTY_IDS.includes(value) ? value : 'auto'
+  }
   raw.log ||= []
   for (const mon of [...raw.team, ...raw.box]) {
     if (!SPECIES[mon.species]) return null
@@ -141,6 +154,33 @@ export function resetSave() {
 export function hasBadge(id) { return G.save?.badges.includes(id) }
 
 export function hasOnlineAccess() { return (G.save?.badges.length || 0) >= 1 }
+
+// ---------------------------------------------------------------------------
+// Difficulty
+// ---------------------------------------------------------------------------
+export function difficultyPreset(save = G.save) {
+  return DIFFICULTY_IDS.includes(save?.settings?.difficulty) ? save.settings.difficulty : 'normal'
+}
+
+export function difficultyFor(category = 'wild', save = G.save) {
+  const chosen = save?.settings?.difficultyByCategory?.[category]
+  return DIFFICULTY_IDS.includes(chosen) ? chosen : difficultyPreset(save)
+}
+
+export function difficultyInfo(id = 'normal') {
+  return DIFFICULTIES.find(d => d.id === id) || DIFFICULTIES[1]
+}
+
+// Tire la difficulté d’un combat. En mode aléatoire, l’échelle change à chaque combat.
+export function rollDifficulty(category = 'wild', save = G.save) {
+  const id = difficultyFor(category, save)
+  const info = difficultyInfo(id)
+  if (id === 'random') {
+    const scale = .75 + Math.random() * .6
+    return { id, info, scale, label: `Aléatoire ×${scale.toFixed(2)}` }
+  }
+  return { id, info, scale: info.scale, label: info.name }
+}
 
 export function addBadge(id) {
   if (!G.save || G.save.badges.includes(id)) return false

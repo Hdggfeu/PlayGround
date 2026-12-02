@@ -1,6 +1,6 @@
 import {
   BADGES, ITEMS, LOCATIONS, LOCATION_ORDER, ONLINE_RANKS, SPECIES, TYPE_COLORS, TYPE_ICONS, AI_NAMES, MOVES,
-  GENERATIONS
+  GENERATIONS, DIFFICULTIES, DIFFICULTY_CATEGORIES
 } from './data.js'
 import {
   G, persist, escapeHTML, statsOf, displaySpecies, toast, objective, locationUnlocked,
@@ -59,6 +59,7 @@ class DialogEngine {
         </div>`
       document.getElementById('dialog-root').appendChild(root)
       this.root = root
+      document.body.classList.add('dialog-open')
       const textEl = root.querySelector('#dialog-text')
       const choicesEl = root.querySelector('#dialog-choices')
       const nextBtn = root.querySelector('.dialog-next')
@@ -71,7 +72,11 @@ class DialogEngine {
         clearInterval(timer)
         cleanup()
         root.classList.add('leaving')
-        setTimeout(() => { root.remove(); if (this.root === root) this.root = null }, 140)
+        setTimeout(() => {
+          root.remove()
+          if (this.root === root) this.root = null
+          if (!document.getElementById('dialog-root')?.childElementCount) document.body.classList.remove('dialog-open')
+        }, 140)
         resolve(value)
       }
       const cleanup = () => {
@@ -132,6 +137,7 @@ class DialogEngine {
 
   close() {
     if (this.root) { this.root.remove(); this.root = null }
+    document.body.classList.remove('dialog-open')
     this.busy = false
   }
 }
@@ -934,7 +940,24 @@ export function showSettings({ onReset, onSoundChange } = {}) {
   const render = () => {
     const wrap = document.querySelector('.settings-modal .modal-body')
     if (!wrap) return
-    wrap.innerHTML = `<div class="setting-row"><div><strong>Effets sonores</strong><small>Petits sons d’interface et de combat.</small></div><button class="toggle ${s.settings.sound ? 'on' : ''}" id="set-sound"><span></span></button></div>
+    const diffId = DIFFICULTIES.some(d => d.id === s.settings.difficulty) ? s.settings.difficulty : 'normal'
+    const diff = DIFFICULTIES.find(d => d.id === diffId)
+    const byCat = s.settings.difficultyByCategory || {}
+    wrap.innerHTML = `<div class="setting-block difficulty-block">
+        <div class="setting-row"><div><strong>Difficulté</strong><small>${escapeHTML(diff.desc)}</small></div><span class="diff-current" style="--dc:${diff.color}">${diff.icon} ${diff.name}</span></div>
+        <div class="difficulty-pills">${DIFFICULTIES.map(d => `<button class="diff-pill ${diffId === d.id ? 'active' : ''}" data-diff="${d.id}" style="--dc:${d.color}">${d.icon} ${d.name}</button>`).join('')}</div>
+        <details class="diff-advanced">
+          <summary>Régler chaque catégorie</summary>
+          <div class="diff-cat-grid">
+            ${DIFFICULTY_CATEGORIES.map(c => `<label class="diff-cat"><span>${c.icon} ${c.label}</span><select data-diff-cat="${c.id}">
+              <option value="auto">Auto · ${diff.name}</option>
+              ${DIFFICULTIES.map(d => `<option value="${d.id}" ${byCat[c.id] === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}
+            </select></label>`).join('')}
+          </div>
+          <small>Auto suit la difficulté globale. Tu peux régler séparément les boss, arènes, méchants, dresseurs et hautes herbes.</small>
+        </details>
+      </div>
+      <div class="setting-row"><div><strong>Effets sonores</strong><small>Petits sons d’interface et de combat.</small></div><button class="toggle ${s.settings.sound ? 'on' : ''}" id="set-sound"><span></span></button></div>
       <div class="setting-row"><div><strong>Animations réduites</strong><small>Moins de particules et de secousses.</small></div><button class="toggle ${s.settings.reducedMotion ? 'on' : ''}" id="set-motion"><span></span></button></div>
       <div class="setting-row"><div><strong>Texte plus grand</strong><small>Dialogue, aide et tutoriel plus lisibles. Idéal dès 7 ans.</small></div><button class="toggle ${s.settings.largeText ? 'on' : ''}" id="set-large"><span></span></button></div>
       <div class="setting-row"><div><strong>Sauvegarder maintenant</strong><small>Ta progression est aussi sauvegardée automatiquement.</small></div><button class="btn" id="set-save">💾 Sauver</button></div>
@@ -944,6 +967,18 @@ export function showSettings({ onReset, onSoundChange } = {}) {
     wrap.querySelector('#set-sound').addEventListener('click', () => { s.settings.sound = !s.settings.sound; persist(); onSoundChange?.(s.settings.sound); render() })
     wrap.querySelector('#set-motion').addEventListener('click', () => { s.settings.reducedMotion = !s.settings.reducedMotion; document.body.classList.toggle('reduced-motion', s.settings.reducedMotion); persist(); render() })
     wrap.querySelector('#set-large').addEventListener('click', () => { s.settings.largeText = !s.settings.largeText; document.body.classList.toggle('large-text', s.settings.largeText); persist(); render() })
+    wrap.querySelectorAll('[data-diff]').forEach(btn => btn.addEventListener('click', () => {
+      s.settings.difficulty = btn.dataset.diff
+      s.settings.difficultyByCategory ||= {}
+      for (const cat of DIFFICULTY_CATEGORIES) s.settings.difficultyByCategory[cat.id] = 'auto'
+      persist()
+      toast(`Difficulté : ${DIFFICULTIES.find(d => d.id === s.settings.difficulty)?.name || 'Normal'}`, '⚖️')
+      render()
+    }))
+    wrap.querySelectorAll('[data-diff-cat]').forEach(sel => sel.addEventListener('change', () => {
+      s.settings.difficultyByCategory[sel.dataset.diffCat] = sel.value
+      persist()
+    }))
     wrap.querySelector('#set-save').addEventListener('click', () => persist(false))
     wrap.querySelector('#set-export').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' })
@@ -972,6 +1007,7 @@ export function showHelp() {
         <div class="help-card"><h4>Progression</h4><p>8 villages, 8 arènes. Dès 1 badge : Poke Online alpha 1.0. Au 4e badge : Bracelet Templier, Méga-Templion et Sanctuaire des Vents. Les îles s’ouvrent après les 8 badges.</p></div>
         <div class="help-card"><h4>Tutoriel</h4><p>Le tutoriel guidé suit tes premières actions. Tu peux le passer avec ✕ ou le relancer depuis le menu (Tutoriel).</p></div>
         <div class="help-card"><h4>Accessible dès 7 ans</h4><p>Textes simples, tutoriel guidé, introduction passable et option « Texte plus grand » dans les réglages. Aucun achat, aucune donnée envoyée.</p></div>
+        <div class="help-card"><h4>Difficulté</h4><p>Facile, Normal, Difficile ou Aléatoire. Réglable par catégorie dans les options : boss, arènes, méchants, dresseurs et hautes herbes.</p></div>
       </div>
       <div class="help-tip"><strong>Astuce du Professeur Sable :</strong> à Oubar, Blue et Red t’entraînent sans limite. Un bon dresseur sait quand il faut retourner s’entraîner.</div>`
   })

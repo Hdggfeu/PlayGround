@@ -1386,3 +1386,62 @@ body.large-text .dex-info strong { font-size: 12.5px; }
 body.large-text .dex-info small { font-size: 9.5px; }
 body.large-text .chat-line { font-size: 12px; }
 body.large-text .help-tip, body.large-text .dex-note { font-size: 12px; line-height: 1.55; }
+
+/* Difficulty system */
+.difficulty-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.difficulty-card {
+  display: flex; align-items: flex-start; gap: 8px; text-align: left; padding: 8px;
+  border-radius: 11px; border: 1px solid var(--line-soft);
+  background: linear-gradient(150deg, rgba(20, 31, 54, .6), rgba(8, 13, 24, .4)); color: var(--text);
+}
+.difficulty-card:hover { border-color: rgba(240, 201, 107, .4); }
+.difficulty-card.active { border-color: var(--dc); background: linear-gradient(150deg, rgba(240, 201, 107, .13), rgba(8, 13, 24, .5)); box-shadow: inset 0 0 0 1px var(--dc); }
+.dc-icon {
+  width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 15px;
+  border: 1px solid var(--dc); background: rgba(0, 0, 0, .18);
+}
+.dc-main { display: grid; gap: 1px; min-width: 0; }
+.dc-main strong { font-size: 10.5px; color: var(--parchment); }
+.dc-main small { font-size: 8.5px; line-height: 1.35; color: var(--muted); }
+.setting-block {
+  border: 1px solid var(--line-soft); border-radius: 12px; padding: 10px 11px; margin-bottom: 10px;
+  background: rgba(8, 13, 24, .28);
+}
+.setting-block .setting-row { padding: 0 0 8px; border-bottom: 0; }
+.diff-current {
+  flex: 0 0 auto; border: 1px solid var(--dc); color: var(--dc); border-radius: 20px;
+  padding: 3px 8px; font-size: 9px; font-weight: 800; white-space: nowrap;
+}
+.difficulty-pills { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 8px; }
+.diff-pill {
+  border: 1px solid var(--line-soft); background: rgba(8, 13, 24, .4); color: #c9d3e4;
+  border-radius: 20px; padding: 4px 9px; font-size: 9.5px; font-weight: 700;
+}
+.diff-pill:hover { border-color: var(--dc); }
+.diff-pill.active { border-color: var(--dc); color: var(--dc); background: rgba(240, 201, 107, .08); box-shadow: 0 0 12px rgba(240, 201, 107, .12); }
+.diff-advanced { margin-top: 4px; }
+.diff-advanced summary { cursor: pointer; font-size: 9.5px; color: var(--gold); font-weight: 700; }
+.diff-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0 6px; }
+.diff-cat { display: grid; gap: 3px; font-size: 9px; color: #c9d3e4; }
+.diff-cat select {
+  width: 100%; padding: 5px 6px; border-radius: 7px; border: 1px solid var(--line-soft);
+  background: rgba(8, 13, 24, .6); color: var(--text); font-size: 9.5px;
+}
+.diff-advanced small { display: block; font-size: 8.5px; line-height: 1.4; color: var(--muted); }
+.difficulty-chip {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; padding: 2px 6px;
+  border-radius: 20px; border: 1px solid var(--dc); color: var(--dc);
+  background: rgba(8, 13, 24, .35); font-size: 7.5px; font-weight: 800; letter-spacing: .3px;
+  vertical-align: middle;
+}
+@media (max-width: 640px) {
+  .difficulty-grid, .diff-cat-grid { grid-template-columns: 1fr; }
+  .dc-main small { font-size: 9.5px; }
+}
+
+body.dialog-open .tutorial-card {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}

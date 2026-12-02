@@ -1,7 +1,7 @@
 // Pokémon Templier — bootstrap, intro, menus and game flow.
 import {
   BADGES, LEADERS, LOCATIONS, SPECIES, STARTERS, ONLINE_RANKS, AI_NAMES,
-  TYPE_COLORS, TYPE_ICONS
+  TYPE_COLORS, TYPE_ICONS, DIFFICULTIES
 } from './data.js'
 import {
   G, newGame, loadSave, persist, resetSave, createMonster, toast, escapeHTML,
@@ -25,6 +25,7 @@ let titleParticlesStarted = false
 let introStep = 0
 let introProfile = { gender: 'garcon', age: 14, name: '' }
 let introStarter = 'sablion'
+let introDifficulty = 'normal'
 let gameActive = false
 
 const NON_LEGEND_SPECIES = Object.keys(SPECIES).filter(id => !['latias', 'latios', 'rayquaza'].includes(id))
@@ -215,7 +216,7 @@ function renderIntro() {
     $('#intro-eyebrow').textContent = 'Ton profil de dresseur'
     $('#intro-speaker').textContent = 'Professeur Sable'
     $('#intro-role').textContent = 'Avant le grand départ'
-    $('#intro-text').innerHTML = `<p>Avant de te confier un Pokémon, j’ai besoin de trois choses. Rien de bien compliqué : qui tu es, quel âge tu as, et le nom que le monde retiendra.</p>`
+    $('#intro-text').innerHTML = `<p>Avant de te confier un Pokémon, j’ai besoin de quelques choix. Rien de bien compliqué : qui tu es, quel âge tu as, le nom que le monde retiendra, et la difficulté qui te convient.</p>`
     form.innerHTML = `<div class="form-grid">
       <div class="form-row">
         <label>Sexe</label>
@@ -223,6 +224,16 @@ function renderIntro() {
           <button class="gender-card ${introProfile.gender === 'garcon' ? 'active' : ''}" data-gender="garcon"><span class="g-ico">🧢</span><span><strong>Garçon</strong><small>Dresseur</small></span></button>
           <button class="gender-card ${introProfile.gender === 'fille' ? 'active' : ''}" data-gender="fille"><span class="g-ico">🎀</span><span><strong>Fille</strong><small>Dresseuse</small></span></button>
         </div>
+      </div>
+      <div class="form-row">
+        <label>Difficulté</label>
+        <div class="difficulty-grid intro-difficulty">
+          ${DIFFICULTIES.map(d => `<button class="difficulty-card ${introDifficulty === d.id ? 'active' : ''}" data-difficulty="${d.id}" style="--dc:${d.color}" type="button">
+            <span class="dc-icon">${d.icon}</span>
+            <span class="dc-main"><strong>${d.name}</strong><small>${d.desc}</small></span>
+          </button>`).join('')}
+        </div>
+        <small>Choisis ton confort. « Aléatoire » change la force des combats à chaque rencontre.</small>
       </div>
       <div class="form-row">
         <label for="intro-age">Âge</label>
@@ -237,6 +248,11 @@ function renderIntro() {
     </div>`
     form.querySelectorAll('[data-gender]').forEach(btn => btn.addEventListener('click', () => {
       introProfile.gender = btn.dataset.gender
+      renderIntro()
+    }))
+    form.querySelectorAll('[data-difficulty]').forEach(btn => btn.addEventListener('click', () => {
+      introDifficulty = btn.dataset.difficulty
+      sfx('click')
       renderIntro()
     }))
     const nameInput = $('#intro-name')
@@ -294,6 +310,7 @@ function renderIntro() {
     <div class="summary-card"><span class="s-icon">${introProfile.gender === 'fille' ? '🎀' : '🧢'}</span><span><strong>${escapeHTML(introProfile.name)}</strong><small>${introProfile.age} ans · ${introProfile.gender === 'fille' ? 'Dresseuse' : 'Dresseur'}</small></span></div>
     <div class="summary-card"><span class="s-icon">🐾</span><span><strong>${escapeHTML(starter.name)}</strong><small>Niveau 5 · ${starter.types.join(' / ')}</small></span></div>
     <div class="summary-card"><span class="s-icon">⚜</span><span><strong>Sablonville</strong><small>Première étape : l’arène de Dame Néra</small></span></div>
+    <div class="summary-card"><span class="s-icon">${DIFFICULTIES.find(d => d.id === introDifficulty)?.icon || '⚖️'}</span><span><strong>${DIFFICULTIES.find(d => d.id === introDifficulty)?.name || 'Normal'}</strong><small>Difficulté choisie · modifiable dans les options</small></span></div>
   </div>`
   actions.innerHTML = `<button class="btn ghost" id="intro-back">◂ Retour</button><button class="btn gold big" id="intro-start">⚜ Commencer l’aventure</button>`
   $('#intro-back').addEventListener('click', () => { introStep = 3; renderIntro() })
@@ -304,6 +321,7 @@ function startIntro() {
   introStep = 0
   introProfile = { gender: 'garcon', age: 14, name: '' }
   introStarter = 'sablion'
+  introDifficulty = 'normal'
   showScreen('screen-intro')
   renderIntro()
 }
@@ -333,6 +351,7 @@ async function beginAdventure() {
   const name = (introProfile.name || '').trim() || 'Dresseur'
   const age = Math.min(99, Math.max(7, Number(introProfile.age) || 14))
   const save = newGame({ name, age, gender: introProfile.gender }, introStarter)
+  save.settings.difficulty = introDifficulty
   resetSave()
   G.save = save
   persist()
@@ -364,7 +383,7 @@ const HOURLY_UPDATES = [
   },
   {
     icon: '🐾', tag: 'MAJ', title: 'Rencontres sauvages enrichies',
-    text: 'Les herbes hautes de Templier accueillent des Pokémon plus variés selon le village et l’heure. Les légendes restent réservées au Sanctuaire des Vents.'
+    text: 'Les herbes hautes de Templier accueillent des Pokémon variés selon le village et l’heure. Dès le premier badge, des légendaires errants peuvent aussi surgir.'
   },
   {
     icon: '💾', tag: 'UPGRADE', title: 'Sauvegarde renforcée',
@@ -393,6 +412,14 @@ const HOURLY_UPDATES = [
   {
     icon: '🧒', tag: 'UPGRADE', title: 'Accessible dès 7 ans',
     text: 'L’âge minimum passe à 7 ans. Le tutoriel est simple, l’introduction peut être passée, et l’option « Texte plus grand » rend les dialogues plus lisibles.'
+  },
+  {
+    icon: '⚖️', tag: 'MAJ', title: 'Facile, Normal, Difficile ou Aléatoire',
+    text: 'Choisis ta difficulté au début, puis règle séparément les boss, arènes, méchants, dresseurs et hautes herbes. En Aléatoire, chaque combat tire sa force au sort.'
+  },
+  {
+    icon: '🦹', tag: 'MAJ', title: 'Méchants et légendes dans les herbes',
+    text: 'Dès le premier badge, des méchants peuvent tendre une embuscade et des légendaires errants surgir dans les hautes herbes. Tu peux les affronter ou partir.'
   }
 ]
 
@@ -524,6 +551,7 @@ async function startGame({ firstTime = false } = {}) {
       onEvent: handleWorldEvent
     })
     window.__travelTo = id => { world.travelTo(id); updateHUD() }
+    window.__world = world
   }
 
   requestAnimationFrame(() => {
