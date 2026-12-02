@@ -1,11 +1,12 @@
 import {
   LOCATIONS, LOCATION_ORDER, LEADERS, MASTER, RED_TRAINING, BLUE_TRAINING, ISLAND_TOWER,
-  BADGES, SPECIES, TYPE_COLORS, TYPE_ICONS, ITEMS, wildTableFor
+  BADGES, SPECIES, TYPE_COLORS, TYPE_ICONS, ITEMS, wildTableFor,
+  ROAMING_LEGENDS, VILLAIN_NAMES, VILLAIN_TITLES
 } from './data.js'
 import {
   G, persist, addBadge, hasBadge, addItem, healTeam, healOne, createMonster, addMonster,
   isFriend, addFriend, toast, escapeHTML, statsOf, displaySpecies, locationUnlocked,
-  registerCaught, maxTeamLevel, objective, formatPlaytime
+  registerCaught, maxTeamLevel, objective, formatPlaytime, difficultyFor, difficultyInfo
 } from './state.js'
 import { drawTrainer, drawCreature, leaderAvatarSVG, professorSVG, badgeSVG, ballSVG } from './art.js'
 import { Dialog, showShop, openModal, closeModal } from './ui.js'
@@ -23,6 +24,12 @@ const THEME = {
 }
 
 const BLOCKED = new Set([2, 3, 4, 8, 9, 10])
+const VILLAIN_SPECIES = Object.keys(SPECIES).filter(id => !ROAMING_LEGENDS.includes(id))
+const VILLAIN_AVATARS = [
+  { skin: '#c98a5a', hair: '#241b45', style: 'hood', outfit: '#3b2f5e', accent: '#e4572e' },
+  { skin: '#e0b48a', hair: '#1f1a2e', style: 'spiky', outfit: '#4a1f2e', accent: '#f0c96b' },
+  { skin: '#8a5a3b', hair: '#2b2118', style: 'cap', outfit: '#2c3e50', accent: '#b9a8e8' }
+]
 
 function mulberry32(a) {
   return function () {
@@ -1118,6 +1125,17 @@ export class World {
     const tx = Math.floor(this.player.x / TS), ty = Math.floor(this.player.y / TS)
     if (this.tiles[ty]?.[tx] !== 6) return
     if (Math.random() > .12) return
+    const s = G.save
+    const wildDiff = difficultyInfo(difficultyFor('wild'))
+    const villainDiff = difficultyInfo(difficultyFor('villain'))
+    const roll = Math.random()
+    if (s.badges.length >= 1) {
+      if (roll < wildDiff.legendaryChance && this.startRoamingLegend()) return
+      if (roll < wildDiff.legendaryChance + villainDiff.villainChance) {
+        this.startVillainEncounter()
+        return
+      }
+    }
     const table = wildTableFor(this.loc)
     const entry = table[Math.floor(Math.random() * table.length)]
     const [species, min, max] = entry
@@ -1125,16 +1143,81 @@ export class World {
     this.startWildEncounter(species, level)
   }
 
-  async startWildEncounter(species, level) {
+  startRoamingLegend() {
+    const s = G.save
+    const pool = ROAMING_LEGENDS.filter(id => !s.legends[id])
+    if (!pool.length) return false
+    const species = pool[Math.floor(Math.random() * pool.length)]
+    const level = Math.min(80, Math.max(12, maxTeamLevel() + 3 + Math.floor(Math.random() * 6)))
+    this.startWildEncounter(species, level, { legendary: true })
+    return true
+  }
+
+  async startVillainEncounter() {
+    const s = G.save
     this.busy = true
     this.encounterCooldown = 3
-    this.opts.onEvent?.('encounter', { species, level, gen: SPECIES[species]?.gen || 0 })
+    const diff = difficultyInfo(difficultyFor('villain'))
+    const size = diff.id === 'easy' ? 1 : diff.id === 'hard' ? 3 : diff.id === 'random' ? 1 + Math.floor(Math.random() * 3) : 2
+    const base = Math.max(5, maxTeamLevel())
+    const team = []
+    for (let i = 0; i < size; i++) {
+      const species = VILLAIN_SPECIES[Math.floor(Math.random() * VILLAIN_SPECIES.length)]
+      team.push(createMonster(species, Math.max(3, base + (i === size - 1 ? 1 : 0))))
+    }
+    const trainer = {
+      id: 'villain_' + Date.now(),
+      name: VILLAIN_NAMES[Math.floor(Math.random() * VILLAIN_NAMES.length)],
+      title: VILLAIN_TITLES[Math.floor(Math.random() * VILLAIN_TITLES.length)],
+      color: '#b9a8e8',
+      avatar: VILLAIN_AVATARS[Math.floor(Math.random() * VILLAIN_AVATARS.length)]
+    }
+    const choice = await Dialog.show({
+      speaker: trainer.name, avatar: trainer.avatar, color: trainer.color,
+      text: `${trainer.title} surgit des herbes ! « Ton équipe ou tes badges... choisis vite. »`,
+      choices: [
+        { label: 'Défendre ton équipe', value: 'fight', sub: `${team.length} Pokémon · difficulté ${diff.name}` },
+        { label: 'Filer discrètement', value: 'flee', sub: 'Éviter le combat' }
+      ]
+    })
+    if (choice !== 'fight') { this.busy = false; return }
     const res = await startBattle({
-      kind: 'wild', wild: { species, level }, theme: THEME[this.loc.id], palette: this.loc.palette,
-      rewardMoney: 20 + level * 4, canCatch: true
+      kind: 'trainer', villain: true, trainer, team, theme: THEME[this.loc.id], palette: this.loc.palette,
+      rewardMoney: 120 + base * 8, canCatch: false
     })
     this.busy = false
-    if (res?.outcome === 'loss') await this.onLoss()
+    if (res?.outcome === 'win') {
+      s.money += 180 + base * 10
+      addItem('potion', 1)
+      persist()
+      toast(`${trainer.name} est vaincu ! Butin : 1 Potion.`, '🦹')
+    } else if (res?.outcome === 'loss') await this.onLoss()
+    this.opts.onHUD?.()
+  }
+
+  async startWildEncounter(species, level, opts = {}) {
+    const legendary = !!opts.legendary || ROAMING_LEGENDS.includes(species)
+    this.busy = true
+    this.encounterCooldown = 3
+    this.opts.onEvent?.('encounter', { species, level, gen: SPECIES[species]?.gen || 0, legendary })
+    const res = await startBattle({
+      kind: legendary ? 'legendary' : 'wild', wild: { species, level },
+      theme: THEME[this.loc.id], palette: this.loc.palette,
+      rewardMoney: legendary ? 2500 : 20 + level * 4, canCatch: true
+    })
+    this.busy = false
+    if (legendary && res?.outcome === 'caught') {
+      const s = G.save
+      s.legends[species] = true
+      if (Object.values(s.legends).every(Boolean)) {
+        s.flags.legendsDone = true
+        toast('Les trois gardiens t’ont reconnu. Le serment des anciens est complet !', '✨')
+      } else {
+        toast(`${SPECIES[species].name} errant capturé !`, '✨')
+      }
+      persist()
+      this.opts.onHUD?.()
+    } else if (res?.outcome === 'loss') await this.onLoss()
     this.opts.onHUD?.()
   }
 

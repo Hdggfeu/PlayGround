@@ -629,6 +629,30 @@ export const BLUE_TRAINING = {
   avatar: { skin: '#e8c39e', hair: '#7a4a22', style: 'spiky', outfit: '#2f5f9e', accent: '#f0c96b' }
 }
 
+export const DIFFICULTIES = [
+  { id: 'easy', name: 'Facile', icon: '🌱', color: '#55b85f', scale: .8, legendaryChance: .005, villainChance: .03, desc: 'Combats plus doux, plus de temps pour explorer. Idéal pour découvrir Templier.' },
+  { id: 'normal', name: 'Normal', icon: '⚖️', color: '#f0c96b', scale: 1, legendaryChance: .01, villainChance: .05, desc: 'L’équilibre classique : des arènes justes et des herbes surprenantes.' },
+  { id: 'hard', name: 'Difficile', icon: '🔥', color: '#e4572e', scale: 1.2, legendaryChance: .02, villainChance: .08, desc: 'Les Champions frappent fort. Les légendes et les méchants rôdent davantage.' },
+  { id: 'random', name: 'Aléatoire', icon: '🎲', color: '#b9a8e8', scale: 1, legendaryChance: .04, villainChance: .1, desc: 'Chaque combat tire sa force au sort. Les herbes peuvent cacher une légende.' }
+]
+
+export const DIFFICULTY_CATEGORIES = [
+  { id: 'boss', label: 'Boss & légendes', icon: '👑' },
+  { id: 'arena', label: 'Arènes', icon: '⚔️' },
+  { id: 'villain', label: 'Méchants', icon: '🦹' },
+  { id: 'trainer', label: 'Dresseurs', icon: '🧢' },
+  { id: 'wild', label: 'Hautes herbes', icon: '🌿' }
+]
+
+export const DIFFICULTY_IDS = DIFFICULTIES.map(d => d.id)
+export const ROAMING_LEGENDS = ['latias', 'latios', 'rayquaza']
+
+export const VILLAIN_NAMES = ['Sable Noir', 'Dune', 'Scorpio', 'Mirage', 'Karmin', 'Nyx', 'Sirocco']
+export const VILLAIN_TITLES = [
+  'Brigand des dunes', 'Ombre du marché', 'Pillard de reliques',
+  'Sectateur du Sable Noir', 'Voleur d’oasis', 'Fantôme du canyon'
+]
+
 export const ONLINE_RANKS = [
   { id: 'bronze', name: 'Bronze', color: '#b87333', min: 0, teamSize: 3, level: 12 },
   { id: 'argent', name: 'Argent', color: '#b8c4d0', min: 3, teamSize: 3, level: 20 },

@@ -1,8 +1,8 @@
-import { MOVES, SPECIES, TYPE_CHART, TYPE_COLORS, TYPE_ICONS, ITEMS } from './data.js'
+import { MOVES, SPECIES, TYPE_CHART, TYPE_COLORS, TYPE_ICONS, ITEMS, LEADERS } from './data.js'
 import {
   G, statsOf, displaySpecies, gainXp, evolveMonster, createMonster, addMonster,
   registerCaught, registerSeen, persist, takeItem, addItem, allItems, toast, escapeHTML,
-  maxTeamLevel, clamp
+  maxTeamLevel, clamp, movesForLevel, rollDifficulty
 } from './state.js'
 import { drawCreature, drawTrainer, ballSVG } from './art.js'
 import { Dialog } from './ui.js'
@@ -39,6 +39,28 @@ function createEnemyTeam(config) {
   return []
 }
 
+function battleCategory(config) {
+  if (config.kind === 'wild') return 'wild'
+  if (config.kind === 'legendary') return 'boss'
+  if (config.villain) return 'villain'
+  const id = config.trainer?.id
+  if (id === 'master' || id === 'red' || id === 'blue_training') return 'boss'
+  if (LEADERS[id]) return 'arena'
+  return 'trainer'
+}
+
+function scaleEnemyTeam(team, scale) {
+  for (const mon of team) {
+    const nextLevel = clamp(Math.round(mon.level * scale), 2, 100)
+    if (nextLevel !== mon.level) {
+      mon.level = nextLevel
+      mon.moves = movesForLevel(mon.species, nextLevel)
+      mon.hp = statsOf(mon).maxHp
+    }
+  }
+  return team
+}
+
 export function startBattle(config = {}) {
   if (G.battle) return Promise.resolve(null)
   return new Promise(resolve => {
@@ -50,9 +72,11 @@ export function startBattle(config = {}) {
     }
     const enemyTeam = createEnemyTeam(config)
     if (!enemyTeam.length) { resolve(null); return }
+    const difficulty = rollDifficulty(battleCategory(config))
+    scaleEnemyTeam(enemyTeam, difficulty.scale)
     for (const m of playerTeam) m.mega = false
     const B = {
-      config, playerTeam, enemyTeam, pIndex: firstAlive, eIndex: 0,
+      config, playerTeam, enemyTeam, pIndex: firstAlive, eIndex: 0, difficulty,
       stages: { p: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, e: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } },
       busy: true, over: false, usedMega: false, participants: new Set(),
       protectSide: null, log: [], anim: { enemyShake: 0, allyShake: 0, enemyLunge: 0, allyLunge: 0, flash: 0, ball: null },
@@ -113,7 +137,7 @@ function battleHTML(B) {
     <div class="battle-vignette"></div>
     <div class="battle-top">
       <div class="battle-log" id="battle-log"></div>
-      <div class="battle-tag" id="battle-tag">${trainer ? escapeHTML(trainer.title || 'Combat de dresseur') : c.kind === 'legendary' ? 'Légende' : 'Rencontre sauvage'}</div>
+      <div class="battle-tag" id="battle-tag">${trainer ? escapeHTML(trainer.title || 'Combat de dresseur') : c.kind === 'legendary' ? 'Légende' : 'Rencontre sauvage'}<span class="difficulty-chip" style="--dc:${B.difficulty.info.color}">${B.difficulty.info.icon} ${escapeHTML(B.difficulty.label)}</span></div>
     </div>
     <div class="info-card enemy-card" id="enemy-card"></div>
     <div class="info-card ally-card" id="ally-card"></div>
